@@ -1,0 +1,801 @@
+{% extends 'admin_base.html' %}
+{% block title %}AI 모델 관리{% endblock %}
+{% block content %}
+
+<script>
+  // 재학습 실행 시 → 현재 라디오 버튼 값을 hidden으로 넘겨줌
+  function copyCycleToManualForm(form) {
+    const selectedCycle = document.querySelector('input[name="update_cycle"]:checked');
+    if (selectedCycle) {
+      document.getElementById('manual_update_cycle').value = selectedCycle.value;
+    }
+  }
+</script>
+
+<style>
+.model-wrapper {
+  display: flex;
+  gap: 20px;
+  margin: 40px auto;
+  max-width: none;
+  padding: 0 20px;
+  box-sizing: border-box;
+}
+
+.card-panel {
+  flex: 1;
+  background-color: #000000dc;
+  padding: 30px;
+  border-radius: 12px;
+  border: 1px solid #333333;
+  box-shadow: 0 0 7px #00bfff;            /* glow 효과 */
+}
+
+.card-panel svg {
+  display: block;
+  margin: 0 auto 20px auto;
+}
+.card-panel h2{
+  color: #ffffff;
+  font-size: 22px;
+  /* border-bottom: 1px solid #00bfff; ✅ 제목 하단 구분선 */
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+  font-family: 'Orbitron', sans-serif; /* ✅ 제목 강조 */
+  margin-top: 0;
+}
+.card-panel p, .card-panel label {
+  color: #ccc;
+  text-align: center;
+  font-size: 15px;
+}
+/* ===========왼쪽 차트 카드============= */
+
+.card-panel1 {
+  /* height: 100%;
+  max-height: 650px; */
+
+  flex: 1;
+  min-width: 0;
+  background-color: #000000dc;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid #333333;
+  box-shadow: 0 0 7px #00bfff;            /* glow 효과 */
+  display: flex;
+  flex-direction: column;
+
+  align-self: flex-start !important;
+}
+
+
+.card-panel1 svg {
+  display: block;
+  margin: 0 auto 20px auto;
+}
+.card-panel1 h2{
+  color: #ffffff;
+  font-size: 22px;
+  /* border-bottom: 1px solid #00bfff; ✅ 제목 하단 구분선 */
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+  font-family: 'Orbitron', sans-serif; /* ✅ 제목 강조 */
+  margin-top: 0;
+}
+.card-panel1 p, .card-panel1 label {
+  color: #dddddd;
+  text-align: center;
+  font-size: 15px;
+}
+
+/* ======================== */
+
+.button-group-wrapper {
+  display: flex;
+  justify-content: center;  /* 중앙 정렬 */
+  margin-top: 30px;
+  align-items: center;
+  gap: 15px;  
+}
+
+.switch-btn {
+  padding: 10px 16px;
+  background-color: #7a5fff;
+  border: none;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 6px;
+  min-width: 140px;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+
+.switch-btn:hover {
+  background-color: #6b4ee0;
+  box-shadow: 0 0 10px #7a5fff; /* ✅ hover glow */
+}
+
+/* 왼쪽 버튼: 왼쪽만 둥글게 */
+.left-btn {
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+
+/* 오른쪽 버튼: 오른쪽만 둥글게 */
+.right-btn {
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+  margin-left: -1px; /* 테두리 겹치기 */
+}
+
+.model-table {
+  width: auto;
+  border-collapse: collapse;
+  color: white;
+  margin-top: 14px;
+}
+
+.model-table th, .model-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #444;
+  text-align: center;
+}
+
+.model-table tbody tr:hover {
+  background-color: #1e1e1e;
+}
+
+.model-table th {
+  background-color: #222;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.apply-btn, .cancel-btn, .delete-btn {
+  padding: 10px 20px;
+  font-weight: bold;
+  border-radius: 6px;
+  border: none;
+  /* margin: 10px; */
+  cursor: pointer;
+}
+
+.delete-btn {
+  background-color: #e53935;
+  color: white;
+}
+
+.apply-btn {
+  background-color: #7effa7;
+  color: white;
+}
+
+.cancel-btn {
+  background-color: #ccc;
+  color: black;
+}
+
+.model-table td button.delete-btn {
+  margin: 4px;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+#graph-panel {
+  display: block;
+}
+
+#table-panel {
+  display: none;
+}
+
+.model-wrapper {
+  display: flex;
+  align-items: stretch;  /* ✅ 양쪽 카드 높이 맞추기 */
+  gap: 50px;
+  max-width: 1800px;
+  padding: 0 20px;
+  margin: 20px auto;
+  box-sizing: border-box;
+}
+
+.card-panel {
+  flex: 2;
+  min-width: 0;
+  background-color: #000000dc;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid #333333;
+  box-shadow: 0 0 7px #00bfff;            /* glow 효과 */
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* ✅ 도넛 차트 텍스트 개선 */
+text {
+  font-size: 26px;
+  font-weight: bold;
+  /* fill: #00f0ff; */
+  font-family: 'Orbitron', sans-serif;
+}
+
+.error-comparison {
+  width: 100%;
+  border: 1px solid #444;
+  border-collapse: collapse;
+  margin-top: 16px;
+  font-size: 16px;
+  color: white;
+}
+.error-comparison th, .error-comparison td {
+  border: 1px solid #444;
+  padding: 12px;
+  text-align: center;
+}
+
+.error-comparison th {
+  background-color: #1a1a1a;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.error-comparison td {
+  background-color: #111;
+}
+
+input[type="radio"] {
+  accent-color: #0004ff; /* ✅ 원하는 색으로 변경 */
+}
+
+
+
+</style>
+
+<h2 style="margin: 0; padding: 20px; color: #fff; font-size: 26px;">
+  <img src="/static/images/ai_model_img.png"
+       alt="AI 모델 관리 아이콘"
+       style="width: 40px; height: 40px; vertical-align: middle; margin-right: 10px;">
+  AI 모델 관리
+</h2>
+
+<div class="model-wrapper">
+  <!-- 왼쪽 카드: 성능 및 설명 -->
+  <div class="card-panel1">
+    {% set accuracy = (100 - (current_model.mae | float) * 100 ) %}
+    {% set percentage = accuracy | round(2) %}
+    {% set dashoffset = (100 - percentage) * 3.39292 %}
+
+    <h2>현재 모델 성능</h2>
+    <svg width="200" height="200" viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="54" stroke="#00e0ff" stroke-width="12" fill="none" stroke-dasharray="339.292" stroke-dashoffset="0" />
+      <circle cx="60" cy="60" r="54" stroke="#2929ff" stroke-width="12" fill="none" stroke-dasharray="339.292" stroke-dashoffset="{{ dashoffset }}" transform="rotate(-90 60 60)" />
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="22" fill="white" font-family="'Orbitron', sans-serif">
+        {{ percentage }}%
+      </text>
+      
+    </svg>
+<!-- </svg> -->
+<!-- <h2>현재 모델 성능</h2> -->
+<p style="font-size: 22px; font-weight: bold;">최근 업데이트: {{ current_model.date }}</p>
+
+<!-- ✅ 자동 업데이트 주기 설정 (선택만 하고 재학습 시 전송) -->
+    <form id="updateCycleForm" style="display:inline-block; margin-top: 10px; text-align: center;">
+      <div style="display: flex; justify-content: center; gap: 16px; align-items: center;">
+        <span style="font-size: 18; font-weight: bold; color: white;">자동 업데이트 주기:</span>
+        <label style="color: white;">
+          <input type="radio" name="update_cycle" value="1개월"
+            {% if current_cycle == "1개월" %}checked{% endif %}> 1개월
+        </label>
+        <label style="color: white;">
+          <input type="radio" name="update_cycle" value="3개월"
+            {% if current_cycle == "3개월" %}checked{% endif %}> 3개월
+        </label>
+        <label style="color: white;">
+          <input type="radio" name="update_cycle" value="6개월"
+            {% if current_cycle == "6개월" %}checked{% endif %}> 6개월
+        </label>
+      </div>
+    </form>
+
+    <div class="button-group-wrapper">
+     <form id="retrainForm" onsubmit="startRetraining(event)">
+       <input type="hidden" name="action" value="manual_retrain">
+       <input type="hidden" name="update_cycle" id="manual_update_cycle" value="{{ current_cycle }}">
+       <button type="submit" class="switch-btn"> 재학습 실행</button>
+    </form>
+
+    <button class="switch-btn" onclick="toggleModelTable()">모델 교체</button>
+    </div> 
+
+    <div id="loadingModal" style="display: none; position: fixed; top: 0; left: 0;
+  width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);
+  z-index: 9999; justify-content: center; align-items: center;">
+  <div style="background-color: white; padding: 24px; border-radius: 12px;
+       max-width: 360px; text-align: center;">
+    <p style="font-weight: bold; font-size: 18px; color: black;">🔄 재학습 진행 중</p>
+    <p style="color: gray;">AI 모델이 재학습 중입니다. 잠시만 기다려 주세요...</p>
+    <div class="spinner" style="margin-top: 16px;">
+      <div style="border: 6px solid #eee; border-top: 6px solid #7a5fff; border-radius: 50%;
+           width: 40px; height: 40px; animation: spin 1s linear infinite; margin: auto;"></div>
+    </div>
+  </div>
+</div>
+    
+    <hr style="margin: 20px 0; border-color: #444">
+    <p style="color:#ccc">※ 모델 성능은 기준 중량과의 오차(MAE)로 계산됩니다.</p>
+    <p style="font-size: 18; font-weight: bold; color:#ccc">현재 모델명: <strong>{{ current_model.name }}</strong></p>
+
+    
+        <table class="error-comparison" style="width: 100%; margin-top: 16px; color: white; border-collapse: collapse;">
+      <thead>
+        <tr>
+          <th style="border-bottom: 1px solid #444; padding: 8px; text-align: center;">
+            모델 미사용 시 손실비용
+          </th>
+          <th style="border-bottom: 1px solid #444; padding: 8px; text-align: center;">
+            모델 사용 시 손실비용
+          </th>
+          <th style="border-bottom: 1px solid #444; padding: 8px; text-align: center;">
+            절감 비용
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td id="errorNoModel" style="padding: 8px; text-align: center;">--</td>
+          <td id="errorWithModel" style="padding: 8px; text-align: center;">--</td>
+          <td id="errorSaved" style="padding: 8px; text-align: center;">--</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+
+
+  <!-- 오른쪽 카드 -->
+<div class="card-panel">
+  <!-- 1) 그래프 + 비교 테이블 패널 (기본 표시) -->
+  <div id="graph-panel">
+    <h2 style="text-align: left; color: white;">실시간 예측 값 변화</h2>
+    <div style="width: 100%; height: 260px;">
+      <canvas id="weightGraph" style="width: 100%; height: 100%;"></canvas>
+    </div>
+
+    <!-- ✅ 그래프 사이 구분선 -->
+    <hr style="margin: 20px 0 4px 0; border: none; border-top: 1px solid #00bfff;"> 
+
+    <div style="margin-top: 20px;">
+      <h2 style="text-align: left; color: white;">실시간 누적 오차 (ACE)</h2>
+      <div style="width: 100%; height: 260px;">
+        <canvas id="errorGraph" style="width: 100%; height: 100%;"></canvas>
+      </div>
+    </div>
+
+  </div> <!-- /#graph-panel -->
+
+  <!-- 2) 모델 리스트 패널 (초기 숨김) -->
+  <form id="modelActionForm" method="post">
+    <div id="table-panel"
+         style="display: none; max-height: 400px; overflow-y: auto; margin-top: 20px;">
+      <table class="model-table" style="width:100%; border-collapse: collapse; color:white;">
+        <thead>
+          <tr>
+            <th></th>
+            <th>날짜</th>
+            <th>MAE</th>
+            <th>손실</th>
+            <th onclick="sortByLossRate()" style="cursor: pointer;">손실률 ⬍</th>
+            <th>모델명</th>
+            <th>삭제</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for model in model_list %}
+          <tr>
+            <td>
+              <input type="radio"
+                     name="selected_model"
+                     value="{{ model.name }}"
+                     {% if model.name == current_model.name %}checked{% endif %}>
+            </td>
+            <td>{{ model.date }}</td>
+            <td>{{ model.mae }}</td>
+            <td>{{ model.loss }}</td>
+            <td>{{ model.loss_rate }}</td>
+            <td>{{ model.name }}</td>
+            <td style="white-space:nowrap; text-align:center;">
+              <button type="button"
+                      class="delete-btn"
+                      onclick="openDeleteModal()">삭제</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div> <!-- /#table-panel -->
+
+    <div id="table-buttons"
+         style="display: none; text-align: center; padding: 12px 0; background-color: #1e1e1e;">
+      <button type="button" class="apply-btn" onclick="openApplyModal()">적용</button>
+      <button type="button" class="cancel-btn" onclick="toggleModelTable()">취소</button>
+    </div>
+  </form>
+</div> <!-- /.card-panel -->
+
+<!-- ✅ 모델 적용 확인 모달 -->
+<div id="applyModal" style="display:none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center;">
+  <div style="background-color: white; padding: 24px; border-radius: 12px; max-width: 360px; text-align: center;">
+    <p style="font-weight: bold; color: green; font-size: 18px;">⚠️ 모델 적용 확인</p>
+    <p>선택한 모델을 실제 공정에 적용하시겠습니까?</p>
+    <p style="font-size: 13px; color: gray;">이 작업은 현재 운영 중인 모델을 대체합니다.</p>
+    <div style="margin-top: 16px; display: flex; justify-content: center; gap: 16px;">
+      <button class="apply-btn" onclick="confirmApply()">적용</button>
+      <button class="cancel-btn" onclick="closeApplyModal()">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ 모델 삭제 확인 모달 -->
+<div id="deleteModal" style="display:none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center;">
+  <div style="background-color: white; padding: 24px; border-radius: 12px; max-width: 360px; text-align: center;">
+    <p style="font-weight: bold; color: red; font-size: 18px;">⚠️ 모델 삭제 확인</p>
+    <p>선택한 모델을 삭제하시겠습니까?</p>
+    <p style="font-size: 13px; color: gray;">이 작업은 되돌릴 수 없습니다.</p>
+    <div style="margin-top: 16px; display: flex; justify-content: center; gap: 16px;">
+      <button class="delete-btn" onclick="confirmDelete()">삭제</button>
+      <button class="cancel-btn" onclick="closeDeleteModal()">취소</button>
+    </div>
+  </div>
+</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+// 테이블 내 손실률 열을 기준으로 오름차순 정렬하는 함수
+function sortByLossRate() {
+  const table = document.querySelector('.model-table tbody');  // 테이블 바디 선택
+  const rows = Array.from(table.rows);   // 모든 행을 배열로 변환
+
+  // 각 행의 5번째 열(손실률)을 숫자로 변환 후 정렬
+  rows.sort((a, b) => {
+    const aVal = parseFloat(a.cells[4].textContent.trim());
+    const bVal = parseFloat(b.cells[4].textContent.trim());
+    return aVal - bVal;
+  });
+ // 정렬된 행을 다시 테이블에 붙여넣기
+  rows.forEach(row => table.appendChild(row));
+}
+
+// 모델 적용 모달 열기
+function openApplyModal() {
+  document.getElementById('applyModal').style.display = 'flex';
+}
+
+// 모델 적용 모달 닫기
+function closeApplyModal() {
+  document.getElementById('applyModal').style.display = 'none';
+}
+
+// 모델 적용을 확정하고 서버에 적용 요청 전송
+function confirmApply() {
+  closeApplyModal();
+  const form = document.querySelector('form');  // 폼 선택
+  const hiddenInput = document.createElement('input');   // 숨겨진 input 생성
+  hiddenInput.type = 'hidden';
+  hiddenInput.name = 'action';
+  hiddenInput.value = 'apply';  // apply로 설정
+  form.appendChild(hiddenInput);  // 폼에 input 추가
+  form.submit();  // 폼 전송
+}
+
+// 모델 삭제 모달 열기
+function openDeleteModal() {
+  document.getElementById('deleteModal').style.display = 'flex';
+}
+
+// 모델 삭제 모달 닫기
+function closeDeleteModal() {
+  document.getElementById('deleteModal').style.display = 'none';
+}
+
+// 선택한 모델 삭제를 확정하고 서버에 요청
+
+function confirmDelete() {
+  closeDeleteModal();
+  const form = document.getElementById('modelActionForm');
+  const selected = form.querySelector('input[name="selected_model"]:checked');
+  if (selected) {
+    const hiddenInput = document.createElement('input');
+    hiddenInput.type = 'hidden';
+    hiddenInput.name = 'action';
+    hiddenInput.value = `delete:${selected.value}`;
+    form.appendChild(hiddenInput);
+    form.submit();
+  } else {
+    alert('삭제할 모델을 선택해주세요.');
+  }
+}
+</script>
+
+<script id="enhanced-graph-script">
+// 그래프와 테이블 화면 전환 함수
+function toggleModelTable() {
+  const graph = document.getElementById('graph-panel');
+  const table = document.getElementById('table-panel');
+  const buttons = document.getElementById('table-buttons');
+
+  // 현재 그래프가 보이면 테이블을 표시하고, 반대면 그래프를 표시
+  if (graph && table && buttons) {
+    const isGraphVisible = graph.style.display !== 'none';
+    graph.style.display = isGraphVisible ? 'none' : 'block';
+    table.style.display = isGraphVisible ? 'block' : 'none';
+    buttons.style.display = isGraphVisible ? 'block' : 'none';
+  }
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+let liveChart;
+let fullData = null;         // 전체 데이터를 보관할 전역 변수
+let currentIndex = 0;        // 현재 그릴 인덱스
+let changeLineIndexes = []; // 빨간 점선을 표시할 change_points
+let cumRealErr = [], cumPredErr = [];
+
+// ✅ 1. 전체 데이터 불러오기
+function loadFullData() {
+  fetch('/api/production')
+    .then(res => res.json())
+    .then(data => {
+      if (!data || data.error || !data.real_weight?.length) return;
+
+      fullData = data;
+      changeLineIndexes = [...(data.change_points || [])]; // 빨간 선 인덱스 저장
+      cumRealErr = data.cum_real_err || [];
+      cumPredErr = data.cum_pred_err || [];
+
+      createLiveChart();              // 차트 생성
+      playbackOneByOne();            // 첫 포인트 재생
+      setInterval(playbackOneByOne, 1000); // 이후 1초마다 한 포인트씩 재생
+    });
+}
+  // 수정 g => 원
+  function updateErrorDisplay(realErr, predErr) {
+    const unitPrice = 7; // 1g당 7원
+    const realWon = Math.round(realErr * unitPrice);
+    const predWon = Math.round(predErr * unitPrice);
+    const savedWon = realWon - predWon;
+
+    const noCell   = document.getElementById('errorNoModel');
+    const withCell = document.getElementById('errorWithModel');
+    const savedCell = document.getElementById('errorSaved');
+
+    if (noCell)   noCell.textContent   = realWon.toLocaleString() + ' 원';
+    if (withCell) withCell.textContent = predWon.toLocaleString() + ' 원';
+    if (savedCell) savedCell.innerHTML = `<span style="color: ${savedWon >= 0 ? '#00ff88' : '#ff4444'}; font-weight: bold;">${savedWon >= 0 ? '+ ' : ''}${savedWon.toLocaleString()} 원 ↑</span>`;
+  }
+
+// ✅ 2. 실시간으로 한 포인트씩 차트에 추가
+function playbackOneByOne() {
+  if (!fullData || currentIndex >= fullData.real_weight.length) return;
+
+  const label = currentIndex;
+  const real = fullData.real_weight[currentIndex];
+  const pred = fullData.predicted_reco[currentIndex];
+  updateChart(label, real, pred);
+
+  const realErr = cumRealErr[currentIndex] ?? 0;
+  const predErr = cumPredErr[currentIndex] ?? 0;
+    
+  if (errorChart.data.datasets[0].data.length >= 10000) {
+    errorChart.data.datasets[0].data.shift();
+    errorChart.data.datasets[1].data.shift();
+  }
+  errorChart.data.labels.push(label);
+  errorChart.data.datasets[0].data.push(realErr);
+  errorChart.data.datasets[1].data.push(predErr);
+  errorChart.update();
+
+  updateErrorDisplay(realErr, predErr);
+  currentIndex++;
+}
+
+// ✅ 3. Chart.js 차트 생성
+function createLiveChart() {
+
+  noModelEl   = document.getElementById('errorNoModel');
+  withModelEl = document.getElementById('errorWithModel');
+
+   // ── 실시간 중량 차트 ─────────────────────────────
+  const canvas = document.getElementById('weightGraph');
+  if (!canvas || typeof canvas.getContext !== 'function') {
+    console.error('❌ weightGraph canvas not found or invalid.');
+    return;
+  }
+
+  const ctx = canvas.getContext('2d');
+
+  liveChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: '실측 중량',
+          data: [],
+          borderColor: '#00ffff',
+          pointBackgroundColor: [],
+          fill: false,
+          tension: 0.3
+        },
+        {
+          label: '예측 중량 (추천 k_rpm)',
+          data: [],
+          borderColor: '#ffaa00',
+          pointBackgroundColor: [],
+          fill: false,
+          tension: 0.3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: {
+        legend: { labels: { color: '#ccc' } }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Index' },
+          ticks: { color: '#ccc' },
+          grid: { color: '#444' }
+        },
+        y: {
+          title: { display: true, text: '중량 (g)' },
+          min: 2.9,
+          max: 3.3,
+          ticks: { color: '#ccc' },
+          grid: { color: '#444' }
+        }
+      }
+    },
+    plugins: [{
+        id: 'rpm_change_lines',
+        afterDraw(chart) {
+          const { ctx, chartArea: { top, bottom }, scales: { x } } = chart;
+          ctx.save();
+          ctx.strokeStyle = 'red';
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.5;
+          const visibleLabels = chart.data.labels;
+          changeLineIndexes.forEach(globalIndex => {
+            const localIndex = visibleLabels.indexOf(globalIndex);
+            if (localIndex === -1) return;
+            const xCoord = x.getPixelForValue(localIndex);
+            if (isNaN(xCoord)) return;
+            ctx.beginPath();
+            ctx.moveTo(xCoord, top);
+            ctx.lineTo(xCoord, bottom);
+            ctx.stroke();
+          });
+
+  ctx.restore();
+      }
+    }]
+  });
+
+  // ── 누적 오차 차트 ────────────────────────────────
+  const errCanvas = document.getElementById('errorGraph');
+  if (!errCanvas || typeof errCanvas.getContext !== 'function') {
+    console.error('❌ errorGraph canvas not found or invalid.');
+    return;
+  }
+  const errCtx = errCanvas.getContext('2d');
+  errorChart = new Chart(errCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: '실제 누적 오차',
+          data: [],
+          borderColor: '#ff4444',
+          fill: false,
+          tension: 0.3
+        },
+        {
+          label: '예측 누적 오차',
+          data: [],
+          borderColor: '#44ff44',
+          fill: false,
+          tension: 0.3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: {
+        legend: { labels: { color: '#ccc' } }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Index' },
+          ticks: { color: '#ccc' },
+          grid: { color: '#444' }
+        },
+        y: {
+          title: { display: true, text: '절대 누적 오차' },
+          ticks: { color: '#ccc' },
+          grid: { color: '#444' }
+        }
+      }
+    }
+  });
+}
+
+// ✅ 4. 차트에 데이터 포인트 추가
+function updateChart(label, real, pred) {
+  if (!liveChart) return;
+
+  const maxPoints = 10;
+
+  if (liveChart.data.labels.length >= maxPoints) {
+    liveChart.data.labels.shift();
+    liveChart.data.datasets[0].data.shift();
+    liveChart.data.datasets[1].data.shift();
+  }
+
+  liveChart.data.labels.push(label);
+  liveChart.data.datasets[0].data.push(real);
+  liveChart.data.datasets[1].data.push(pred);
+
+  liveChart.update();
+}
+
+// ✅ 5. 페이지 로드 시 실행
+window.addEventListener('DOMContentLoaded', () => {
+  loadFullData(); // 전체 데이터 불러오기 및 차트 실행
+});
+</script>
+
+<script>
+function startRetraining(event) {
+  event.preventDefault();
+  copyCycleToManualForm();
+
+  document.getElementById('loadingModal').style.display = 'flex';
+
+  const form = document.getElementById('retrainForm');
+  const formData = new FormData(form);
+
+  fetch('/admin/aimodel', {
+    method: 'POST',
+    body: formData
+  })
+  .then(res => {
+    if (!res.ok) throw new Error('재학습 실패');
+    return res.text();  // 또는 JSON
+  })
+  .then(result => {
+    console.log('재학습 완료:', result);
+    location.reload();
+  })
+  .catch(err => {
+    document.getElementById('loadingModal').style.display = 'none';
+    alert('재학습 중 오류 발생!');
+    console.error(err);
+  });
+}
+</script>
+
+{% endblock %}

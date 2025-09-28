@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <title>작업자 위험경고</title>
+
+<!-- ----------------------------------------------------- -->
+<!--             CSS 영역 ( style 태그 안에 )                -->
+<!-- ----------------------------------------------------- -->
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #D32F2F;
+            font-family: 'Pretendard', sans-serif;
+            color: white;
+        }
+
+      /* ------------------------------------------------------
+      ✅ 상단 상태 헤더
+      ------------------------------------------------------ */
+      .status-header {
+          color: white;
+          padding: 20px 40px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          font-size: 24px;
+          font-weight: bold;
+      }
+
+      .status-left {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+      }
+
+      .status-dot {
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          background-color: #9c2323;
+      }
+
+      .status-right {
+          display: flex;
+          align-items: center;
+          gap: 20px;
+      }
+
+      .production-info {
+          font-size: 16px;
+          font-weight: bold;
+          color: white;
+          margin: 20px 30px;
+      }
+/* -------------------------------------------- */
+
+        .tab-buttons {
+        display: flex;
+        gap: 10px;
+        padding: 5px 30px;
+        }
+
+        .tab-btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        background-color: black;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+        }
+
+        .tab-btn.active {
+        background-color: white;
+        color: black;
+        }
+
+        .tab-pane {
+        display: none;
+        padding: 20px;
+        }
+
+        .tab-pane.active {
+        display: block;
+        }
+
+        .grid-container {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 0 30px;
+        }
+
+     /* 아래처럼 전체를 하나의 grid-container로 유지하고,
+     하단 2행 2열은 내부에서 grid-row로 분기 --> */
+        .grid-2col {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr); /* 2열로 나눔 */
+        gap: 20px;
+        }
+
+        .chart-card {
+        background-color: #161717;
+        border-radius: 12px;
+        padding: 20px;
+        }
+
+        .chart-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        }
+
+        .chart-title {
+        color: white;
+        font-size: 20px;
+        font-weight: bold;
+        margin-top: -5px;
+        }
+
+        canvas {
+        width: 100% !important;
+        height: 280px !important;
+        background-color: transparent;
+        }
+
+
+        /* ===========탭3============= */
+        /* ✅ 테이블 컨테이너 */
+        .log-table-container {
+        background-color: #161717;
+        padding: 20px;
+        border-radius: 12px;
+        margin-top: 20px;
+        overflow-x: auto;
+        max-height: 60vh;
+        }
+
+        /* ✅ 테이블 스타일 */
+        .log-table {
+        width: 100%;
+        border-collapse: collapse;
+        color: white;
+        font-size: 14px;
+        }
+
+        .log-table th,
+        .log-table td {
+        border: 1px solid #333;
+        padding: 10px;
+        text-align: center;
+        white-space: nowrap;
+        }
+
+        .log-table thead {
+        background-color: #1f1f1f;
+        font-weight: bold;
+        }
+
+        .log-table tbody tr:nth-child(odd) {
+        background-color: #222;
+        }
+
+
+      .button-row-wrapper {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between; /* 왼쪽 + 중앙 정렬 */
+      align-items: center;
+      padding: 0px 40px 20px 40px;
+      box-sizing: border-box;
+      position: relative;
+    }
+
+    /* 왼쪽 버튼 */
+    .back-button {
+      font-size: 13px;
+      color: #ccc;
+      text-decoration: none;
+      font-weight: bold;
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: color 0.3s;
+    }
+    .back-button:hover {
+      color: #42a5f5;
+    }
+
+    /* 중앙 버튼 */
+/* 정확히 중앙 정렬 */
+    .log-button {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 24px;
+      background-color: white;
+      color: black;
+      font-weight: bold;
+      font-size: 16px;
+      border-radius: 8px;
+      border: none;
+      text-decoration: none;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+      transition: background-color 0.3s;
+      text-align: center;
+    }
+    .log-button:hover {
+      background-color: #42a5f5;
+    }
+
+
+    /* 🐳 2025-05-31 추가 부분 */
+    #tab3 .scroll-area {
+      max-height: 70vh;
+      overflow-y: auto;
+      padding-right: 10px;
+    }
+    </style>
+
+</head>
+<body>
+
+
+<!-- ----------------------------------------------------- -->
+<!--                      Html 영역                         -->
+<!-- ----------------------------------------------------- -->
+    <!-- 시작 부분 -->
+  <!-- 상단 상태 -->
+  <div class="status-header">
+    <div class="status-left">
+        <span class="status-dot"></span>
+        <span class="status-text">정상 - 시스템 가동 중</span>
+    </div>
+    <div class="status-right">
+        <span class="clock-icon">🕒</span>
+        <span id="currentDateTime"></span>
+    </div>
+  </div>
+<!-- --------------------------------------------------------- -->
+  <!-- 탭 버튼 -->
+  <div class="tab-buttons">
+    <button class="tab-btn active" data-tab="tab1">탭1</button>
+    <button class="tab-btn" data-tab="tab2">탭2</button>
+    <button class="tab-btn" data-tab="tab3">탭3</button>
+  </div>
+
+  <!-- 탭1 내용 -->
+  <div id="tab1" class="tab-pane active">
+    <div class="grid-container">
+      <!-- 중량 -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3 class="chart-title">중량</h3>
+        </div>
+        <canvas id="weightChart"></canvas>
+      </div>
+
+      <!-- RPM -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3 class="chart-title">RPM</h3>
+        </div>
+        <canvas id="rpmChart"></canvas>
+      </div>
+
+      <!-- 로스 시간대 -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3 class="chart-title">로스 시간대 기록</h3>
+        </div>
+        <canvas id="lossChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+
+
+
+  <!-- 탭2 내용 -->
+  <div id="tab2" class="tab-pane">
+    <div class="grid-container">
+      <!-- 전체 온도 통합 -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3 class="chart-title">온도(스크류, 챔버, 사출)</h3>
+        </div>
+        <canvas id="totalTempChart"></canvas>
+      </div>
+
+      <!-- 하단 2행 × 2열 -->
+      <div class="grid-2col">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3 class="chart-title">스크류 온도</h3>
+          </div>
+          <canvas id="screwTempChart"></canvas>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3 class="chart-title">챔버 온도</h3>
+          </div>
+          <canvas id="chamberTempChart"></canvas>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3 class="chart-title">사출 온도</h3>
+          </div>
+          <canvas id="outputTempChart"></canvas>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3 class="chart-title">칼날 RPM</h3>
+          </div>
+          <canvas id="knifeRpmChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+
+<!-- ✅ 탭3: 로그 테이블 -->
+<div id="tab3" class="tab-pane">
+  <div class="grid-container scroll-area">    <!-- 🐳 2025-05-31 수정 부분 -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <h3 class="chart-title">📊 자동 조정 실패 기록</h3>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>시간</th>
+              <th>중량</th>
+              <th>RPM_pv</th>
+              <th>RPM_sv</th>
+              <th>스크류 온도_pv</th>
+              <th>스크류 온도_sv</th>
+              <th>챔버 온도_pv</th>
+              <th>챔버 온도_sv</th>
+              <th>사출 온도_pv</th>
+              <th>사출 온도_sv</th>
+            </tr>
+          </thead>
+          <tbody id="log-table-body">
+            <!-- JS로 행 추가 -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>  
+
+
+<!-- ✅ 하단 버튼 -->
+<div class="button-row-wrapper">
+  <a href="{{ url_for('main') }}" class="back-button">← Back to Main</a>
+  <a href="{{ url_for('worker_dashboard') }}" class="log-button">재가동</a>
+</div>
+    
+<!-- ----------------------------------------------------- -->
+<!--              Js 영역 ( script 태그 안에 )               -->
+<!-- ----------------------------------------------------- -->
+<!-- 🐳 2025-05-31 아래로 쭉 수정 -->
+    <script>
+      let redTimestamps = [];
+      // 현재 시간 표시 함수
+      function updateDateTime() {
+        const now = new Date();
+        const date = now.toISOString().split('T')[0];
+        const time = now.toTimeString().split(' ')[0];
+        document.getElementById('currentDateTime').textContent = `${date} ${time}`;
+      }
+      setInterval(updateDateTime, 1000);
+      updateDateTime();
+
+    // ✅ 탭 전환 로직
+    window.addEventListener("DOMContentLoaded", () => {
+        const buttons = document.querySelectorAll(".tab-btn");
+        const panes = document.querySelectorAll(".tab-pane");
+
+        buttons.forEach(btn => {
+        btn.addEventListener("click", () => {
+            buttons.forEach(b => b.classList.remove("active"));
+            panes.forEach(p => p.classList.remove("active"));
+
+            btn.classList.add("active");
+            const target = btn.getAttribute("data-tab");
+            document.getElementById(target).classList.add("active");
+        });
+        });
+
+        drawCharts();
+        populateLogTable();
+    });
+//------------------------------------------------------------
+            let weightChart, rpmChart, lossChart;
+            let scaleData = [], rpmData = [], colors = [], index = 0;
+
+            const hours = Array.from({ length: 24 }, (_, i) => i.toString());
+            let redLossCount = Array(24).fill(0);   // 각 시간대대 빨간점 수
+
+            fetch('/api/production')
+              .then(res => res.json())
+              .then(data => {
+                scaleData = data.values;
+                rpmData = data.k_rpm_pv;
+                colors = data.point_colors;
+                initCharts();
+                setInterval(updateCharts, 1000);
+              });
+
+            function initCharts() {
+              const weightCtx = document.getElementById('weightChart').getContext('2d');
+              const rpmCtx = document.getElementById('rpmChart').getContext('2d');
+              const lossCtx = document.getElementById('lossChart').getContext('2d');
+              weightChart = new Chart(weightCtx, {
+                type: 'line',
+                data: {
+                  labels: [],
+                  datasets: [{
+                    label: '중량 (scale_pv)',
+                    data: [],
+                    borderColor: '#00FFB2',
+                    fill: false,
+                    tension: 0.3,
+                    pointBackgroundColor: [],
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                  }]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  animation: true,
+                  scales: {
+                    x: {
+                      title: { display: true, text: '시간' },
+                      ticks: { color: '#ccc' },
+                      grid: { color: '#333' }
+                    },
+                    y: {
+                      title: { display: true, text: '중량 (g)' },
+                      ticks: { color: '#ccc' },
+                      grid: { color: '#333' },
+                      suggestedMin: 2.5,
+                      suggestedMax: 3.5
+                    }
+                  },
+                  plugins: {
+                    legend: { labels: { color: '#ccc' } }
+                  }
+                }
+              });
+
+              rpmChart = new Chart(rpmCtx, {
+                type: 'line',
+                data: {
+                  labels: [],
+                  datasets: [{
+                    label: 'RPM',
+                    data: [],
+                    borderColor: '#2EC9FF',
+                    fill: false,
+                    tension: 0.3,
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                  }]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  animation: true,
+                  scales: {
+                    x: {
+                      title: { display: true, text: '시간' },
+                      ticks: { color: '#ccc' },
+                      grid: { color: '#333' }
+                    },
+                    y: {
+                      title: { display: true, text: 'RPM' },
+                      ticks: { color: '#ccc' },
+                      grid: { color: '#333' }
+                    }
+                  },
+                  plugins: {
+                    legend: { labels: { color: '#ccc' } }
+                  }
+                }
+              });
+
+              // 로스 시간대 차트 (초기화)
+              lossChart = new Chart(lossCtx, {
+                type: 'bar',
+                data: {
+                  labels: hours,
+                  datasets: [{
+                    label: '로스 개수(빨간점)',
+                    data: redLossCount,
+                    backgroundColor: 'yellow',
+                    borderRadius: 4
+                  }]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  animation: false,
+                  scales: {
+                    y: {
+                      beginAtZero: true,
+                      title: { display: true, text: '빨간 점 수' },
+                      ticks: { color: '#fff' },
+                      grid: { color: '#333' }
+                    },
+                    x: {
+                      title: { display: true, text: '시간대 (0~23시)' },
+                      ticks: { color: '#fff' },
+                      grid: { color: '#333' }
+                    }
+                  },
+                  plugins: { legend: { display: false } }
+                }
+              });
+            }
+
+            function updateCharts() {
+              if (index < scaleData.length) {
+                // ✅ 날짜 객체와 숫자(ms) 기준 시간 구분해서 사용
+                const nowObj = new Date();  // Date 객체 (시간 표시, getHours용)
+                const now = Date.now();     // 숫자 기준 시간 (빨간점 시간 비교용)
+                const label = nowObj.toLocaleTimeString('ko-KR', { hour12: false });
+                const hour = nowObj.getHours();
+
+                // 중량 그래프 업데이트
+                if (weightChart.data.labels.length >= 10) {
+                  weightChart.data.labels.shift();
+                  weightChart.data.datasets[0].data.shift();
+                  weightChart.data.datasets[0].pointBackgroundColor.shift();
+                }
+                weightChart.data.labels.push(label);
+                weightChart.data.datasets[0].data.push(scaleData[index]);
+                weightChart.data.datasets[0].pointBackgroundColor.push(colors[index]);
+                weightChart.update();
+
+                // 빨간 점 감지
+                if (colors?.[index] === 'red') {
+                  redTimestamps.push(now);  // 밀리초 기준 시간 push
+                  redTimestamps = redTimestamps.filter(t => now - t <= 60000);  // 1분 내만 유지
+
+                  redLossCount[hour]++;
+                  updateLossChart();
+
+                  if (
+                    redTimestamps.length >= 20 &&
+                    !document.getElementById('warningPopup')?.style.display.includes('flex')
+                  ) {
+                    triggerWarningPopup();  // ✅ 팝업 뜨는 함수 실행
+                  }
+                }
+
+                // RPM 그래프 업데이트
+                if (typeof rpmData[index] === 'number' && !isNaN(rpmData[index])) {
+                  if (rpmChart.data.labels.length >= 10) {
+                    rpmChart.data.labels.shift();
+                    rpmChart.data.datasets[0].data.shift();
+                  }
+                  rpmChart.data.labels.push(label);
+                  rpmChart.data.datasets[0].data.push(rpmData[index]);
+                  rpmChart.update();
+                } else {
+                  console.warn(`⚠️ rpmData[${index}] 값이 유효하지 않습니다:`, rpmData[index]);
+                }
+
+                index++;
+              }
+            }
+
+            function triggerWarningPopup() {
+              document.getElementById('warningPopup').style.display = 'flex';
+            }
+
+            function goToSystem() {
+              window.location.href = "{{ url_for('worker_warning') }}";
+            }
+
+
+            function updateLossChart() {
+              lossChart.data.datasets[0].data = redLossCount;
+              lossChart.update();
+            }
+
+
+
+
+            // 탭2
+            let totalTempChart, screwTempChart, chamberTempChart, outputTempChart, knifeRpmChart;
+            let c_temp_pv = [], n_temp_pv = [], s_temp_pv = [], k_rpm_pv = [];
+
+            fetch('/api/production')
+              .then(res => res.json())
+              .then(data => {
+                c_temp_pv = data.chamber;
+                n_temp_pv = data.output;
+                s_temp_pv = data.screw;
+                k_rpm_pv = data.k_rpm_pv;
+
+                initTempCharts();
+                setInterval(updateTempCharts, 1000);
+              });
+
+            let tempIndex = 0;
+
+            function initTempCharts() {
+              const totalCtx = document.getElementById('totalTempChart').getContext('2d');
+              const screwCtx = document.getElementById('screwTempChart').getContext('2d');
+              const chamberCtx = document.getElementById('chamberTempChart').getContext('2d');
+              const outputCtx = document.getElementById('outputTempChart').getContext('2d');
+              const knifeCtx = document.getElementById('knifeRpmChart').getContext('2d');
+
+              const tempOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: true,
+                scales: {
+                  x: {
+                    ticks: { color: '#ccc' }, grid: { color: '#333' }
+                  },
+                  y: {
+                    ticks: { color: '#ccc' }, grid: { color: '#333' }
+                  }
+                },
+                plugins: {
+                  legend: { labels: { color: '#ccc' } }
+                }
+              };
+
+              totalTempChart = new Chart(totalCtx, {
+                type: 'line',
+                data: {
+                  labels: [],
+                  datasets: [
+                    { label: '스크류', data: [], borderColor: 'red' },
+                    { label: '챔버', data: [], borderColor: 'orange' },
+                    { label: '사출', data: [], borderColor: 'yellow' },
+                  ]
+                },
+                options: tempOptions
+              });
+
+              screwTempChart = new Chart(screwCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: '스크류 온도', data: [], borderColor: 'red' }] },
+                options: tempOptions
+              });
+
+              chamberTempChart = new Chart(chamberCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: '챔버 온도', data: [], borderColor: 'orange' }] },
+                options: tempOptions
+              });
+
+              outputTempChart = new Chart(outputCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: '사출 온도', data: [], borderColor: 'yellow' }] },
+                options: tempOptions
+              });
+
+              knifeRpmChart = new Chart(knifeCtx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: '칼날 RPM', data: [], borderColor: 'cyan' }] },
+                options: tempOptions
+              });
+            }
+
+            function updateTempCharts() {
+              if (tempIndex < s_temp_pv.length) {
+                const now = new Date();
+                const label = now.toLocaleTimeString('ko-KR', { hour12: false });
+
+                // 공통 처리
+                [totalTempChart, screwTempChart, chamberTempChart, outputTempChart, knifeRpmChart].forEach(chart => {
+                  if (chart.data.labels.length >= 10) {
+                    chart.data.labels.shift();
+                    chart.data.datasets.forEach(ds => ds.data.shift());
+                  }
+                  chart.data.labels.push(label);
+                });
+
+                totalTempChart.data.datasets[0].data.push(s_temp_pv[tempIndex]);
+                totalTempChart.data.datasets[1].data.push(c_temp_pv[tempIndex]);
+                totalTempChart.data.datasets[2].data.push(n_temp_pv[tempIndex]);
+
+                screwTempChart.data.datasets[0].data.push(s_temp_pv[tempIndex]);
+                chamberTempChart.data.datasets[0].data.push(c_temp_pv[tempIndex]);
+                outputTempChart.data.datasets[0].data.push(n_temp_pv[tempIndex]);
+                knifeRpmChart.data.datasets[0].data.push(k_rpm_pv[tempIndex]);
+
+                [totalTempChart, screwTempChart, chamberTempChart, outputTempChart, knifeRpmChart].forEach(chart => chart.update());
+
+                tempIndex++;
+              }
+            }
+                    
+
+    </script>
+<script>
+  let logData = [];   // 전체 데이터 저장용
+  let logIndex = 0;   // 현재 인덱스
+  const tableBody = document.getElementById('log-table-body');
+
+  function populateLogTable() {
+    fetch('/api/production')
+      .then(res => res.json())
+      .then(data => {
+        logData = data.log_rows;
+        logIndex = 0;
+        setInterval(addNextLogRow, 1000);  // 1초마다 한 행씩 추가
+      });
+  }
+
+  function addNextLogRow() {
+    if (logIndex < logData.length) {
+      const row = logData[logIndex];
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('ko-KR', { hour12: false });  // 고정된 현재 시간
+
+      const tr = document.createElement('tr');
+
+      const timeTd = document.createElement('td');
+      timeTd.textContent = timeStr;
+      tr.appendChild(timeTd);
+
+      row.forEach(cell => {
+        const td = document.createElement('td');
+        td.textContent = cell;
+        tr.appendChild(td);
+      });
+
+      tableBody.appendChild(tr);
+      logIndex++;
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    populateLogTable();
+  });
+</script>
+
+
+</body>
+</html>
+
+
+
+
+
+
